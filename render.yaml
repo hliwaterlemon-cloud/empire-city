@@ -1,0 +1,12 @@
+# Render Blueprint: New > Blueprint, pick this repo, and Render creates the web service.
+services:
+  - type: web
+    name: empire-city
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

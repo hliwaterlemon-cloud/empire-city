@@ -1,0 +1,10 @@
+{
+  "name": "empire-city",
+  "version": "1.0.0",
+  "description": "EMPIRE CITY - multiplayer open-world sandbox (three.js + WebSocket)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "pg": "^8.13.1", "three": "0.170.0", "ws": "^8.18.0" }
+}

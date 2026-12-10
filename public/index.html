@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMPIRE CITY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="damage"></div>
+<div id="flash"></div>
+
+<!-- start menu -->
+<div id="menu" class="screen">
+  <div class="menu-bg"></div>
+  <div class="menu-card">
+    <div class="logo"><span>EMPIRE</span><b>CITY</b></div>
+    <div class="tag">Multiplayer open-world sandbox</div>
+    <label>Name<input id="m-name" maxlength="16" placeholder="Your name"></label>
+    <label>Color<div id="m-colors" class="swatches"></div></label>
+    <label>Graphics
+      <div id="m-quality" class="seg">
+        <button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button>
+      </div>
+    </label>
+    <div class="qhint" id="m-qhint"></div>
+    <button id="m-play" class="big">PLAY</button>
+    <div id="m-status" class="status">Connecting...</div>
+    <details class="controls"><summary>Controls</summary>
+      <div class="grid">
+        <b>WASD</b><span>Move / drive</span><b>Mouse</b><span>Look</span>
+        <b>Shift</b><span>Sprint / heli down</span><b>Space</b><span>Jump / handbrake / heli up</span>
+        <b>F</b><span>Enter / exit vehicle</span><b>E</b><span>Shop / interact</span>
+        <b>LMB / RMB</b><span>Shoot / aim</span><b>R</b><span>Reload</span>
+        <b>1-7 / Wheel</b><span>Weapons</span><b>Q / E</b><span>Heli roll</span>
+        <b>H</b><span>Horn</span><b>C</b><span>Camera</span>
+        <b>M</b><span>Map (click to set GPS)</span><b>P</b><span>Phone: jobs &amp; garage</span>
+        <b>T</b><span>Chat</span><b>Tab</b><span>Players</span><b>Esc</b><span>Pause / settings</span>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div id="loading" class="screen hidden">
+  <div class="logo small"><span>EMPIRE</span><b>CITY</b></div>
+  <div class="bar"><i id="load-bar"></i></div>
+  <div id="load-text">Building the city...</div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topright">
+    <div id="weapon"><div id="w-name">Fists</div><div id="w-ammo"></div></div>
+    <div id="money">$0</div>
+    <div id="money-delta"></div>
+    <div id="wanted"></div>
+  </div>
+  <div id="feed"></div>
+  <div id="notes"></div>
+  <div id="mission" class="hidden"><div id="mi-name"></div><div id="mi-text"></div><div id="mi-timer"></div></div>
+  <div id="radar">
+    <canvas id="minimap" width="260" height="190"></canvas>
+    <div id="bars"><i id="hp"><b></b></i><i id="ar"><b></b></i></div>
+    <div id="street"></div>
+  </div>
+  <div id="speedo" class="hidden"><b id="sp-val">0</b><span>KM/H</span><div id="sp-veh"></div><div id="sp-hp"><i></i></div></div>
+  <div id="crosshair"></div>
+  <div id="hitmark"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="banner" class="hidden"><div id="b-big"></div><div id="b-small"></div></div>
+  <div id="chat"><div id="chat-log"></div><input id="chat-in" maxlength="140" placeholder="Say something... (Enter to send, Esc to cancel)" class="hidden"></div>
+  <div id="fps"></div>
+  <div id="dmgdir"></div>
+</div>
+
+<div id="scoreboard" class="panel hidden"><h3>Players</h3><table id="sb-table"></table></div>
+
+<div id="bigmap" class="hidden"><canvas id="bigmap-c"></canvas><div class="legend">Click to set GPS waypoint &middot; Right-click to clear &middot; M to close</div></div>
+
+<div id="phone" class="hidden">
+  <div class="ph-top"><span id="ph-time">12:00</span><span>EMPIRE NET</span></div>
+  <div id="ph-body"></div>
+  <div class="ph-foot">P to close &middot; Backspace to go back</div>
+</div>
+
+<div id="shop" class="panel hidden"><h2 id="shop-title"></h2><div id="shop-sub"></div><div id="shop-items"></div><div class="foot">Money: <b id="shop-money"></b> &middot; E or Esc to close</div></div>
+
+<div id="pause" class="screen hidden">
+  <div class="menu-card wide">
+    <div class="logo small"><span>EMPIRE</span><b>CITY</b></div>
+    <div class="cols">
+      <div>
+        <label>Graphics
+          <div id="p-quality" class="seg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
+        </label>
+        <div class="qhint">Texture and city detail changes apply after a reload.</div>
+        <label>Mouse sensitivity <input id="p-sens" type="range" min="0.2" max="3" step="0.05"></label>
+        <label>Field of view <input id="p-fov" type="range" min="55" max="100" step="1"></label>
+        <label>Volume <input id="p-vol" type="range" min="0" max="1" step="0.05"></label>
+        <label class="row"><input id="p-invert" type="checkbox"> Invert mouse Y</label>
+        <label class="row"><input id="p-fps" type="checkbox"> Show FPS</label>
+      </div>
+      <div>
+        <h4>Your save</h4>
+        <p class="small">Progress is saved on the server. Copy this save code to play the same profile on another device.</p>
+        <div class="row"><button id="p-copy">Copy save code</button><button id="p-load">Use a save code</button></div>
+        <h4>Stats</h4>
+        <div id="p-stats" class="small"></div>
+      </div>
+    </div>
+    <button id="p-resume" class="big">RESUME</button>
+  </div>
+</div>
+
+<div id="wasted" class="hidden"><div id="wasted-t">WASTED</div><div id="wasted-s"></div></div>
+<div id="clicktoplay" class="hidden">Click to play</div>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
