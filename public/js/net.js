@@ -41,7 +41,7 @@ export class Net {
 export class Input {
   constructor(el) {
     this.el = el; this.keys = new Set(); this.pressed = new Set(); this.mouse = { dx: 0, dy: 0, l: false, r: false, lp: false, wheel: 0 };
-    this.locked = false; this.blocked = false;
+    this.locked = false; this.blocked = false; this.free = false; this.mx = -1; this.my = -1;
     addEventListener('keydown', (e) => {
       if (this.blocked && e.code !== 'Escape' && e.code !== 'Enter') return;
       if (['Tab', 'Space', 'Backspace'].includes(e.code) || (e.ctrlKey && e.code === 'KeyW')) e.preventDefault();
@@ -50,22 +50,47 @@ export class Input {
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; });
-    addEventListener('mousemove', (e) => { if (this.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
+    addEventListener('mousemove', (e) => {
+      this.mx = e.clientX; this.my = e.clientY;
+      if (this.active) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; }
+    });
+    document.addEventListener('mouseleave', () => { this.mx = -1; this.my = -1; });
     addEventListener('mousedown', (e) => {
-      if (!this.locked) return;
+      if (!this.active) return;
       if (e.button === 0) { this.mouse.l = true; this.mouse.lp = true; }
       if (e.button === 2) this.mouse.r = true;
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.l = false; if (e.button === 2) this.mouse.r = false; });
-    addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault(); });
-    addEventListener('wheel', (e) => { if (this.locked) this.mouse.wheel += Math.sign(e.deltaY); }, { passive: true });
+    addEventListener('contextmenu', (e) => { if (this.active || e.target === this.el) e.preventDefault(); });
+    addEventListener('wheel', (e) => { if (this.active) this.mouse.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.el;
       if (!this.locked) { this.mouse.l = this.mouse.r = false; }
       if (this.onLockChange) this.onLockChange(this.locked);
     });
   }
-  lock() { if (!this.locked) { const p = this.el.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => {}); } }
+  // active = mouse drives the game (pointer locked, or free-mouse fallback)
+  get active() { return this.locked || this.free; }
+  lock(fromGesture) {
+    if (this.locked || this.free) return;
+    let p;
+    try { p = this.el.requestPointerLock({ unadjustedMovement: false }); }
+    catch (e) { if (fromGesture) this.enableFree(e.name); return; }
+    if (p && p.catch) p.catch((e) => {
+      // SecurityError = "exited lock too recently": transient, keep trying on next click
+      if (fromGesture && e && e.name !== 'SecurityError') this.enableFree(e.name);
+    });
+    else if (fromGesture) {
+      // older browsers: no promise; fall back if the lock didn't take
+      setTimeout(() => { if (!this.locked) this.enableFree('timeout'); }, 600);
+    }
+  }
+  enableFree(why) {
+    if (this.free) return;
+    this.free = true;
+    this.el.style.cursor = 'crosshair';
+    if (this.onFree) this.onFree(why);
+  }
   unlock() { if (this.locked) document.exitPointerLock(); }
   down(c) { return this.keys.has(c); }
   hit(c) { return this.pressed.has(c); }

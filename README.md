@@ -42,6 +42,7 @@ Each player's save is tied to a private token stored in their browser. In the pa
 | --- | --- |
 | WASD | Move / drive |
 | Mouse | Look (click the game to capture the mouse) |
+| Arrow keys | Turn the camera |
 | Shift | Sprint · helicopter down |
 | Space | Jump · handbrake · helicopter up |
 | F | Enter / exit / carjack |
@@ -55,6 +56,8 @@ Each player's save is tied to a private token stored in their browser. In the pa
 | M | Map (click to set a GPS route) |
 | P | Phone: jobs, garage, players |
 | T | Chat · Tab players · Esc pause and settings |
+
+If a browser blocks mouse capture (for example the Claude app's built-in browser), the game switches to free-mouse mode: move the mouse to look, push it to the screen edge to keep turning, or use the arrow keys.
 
 ## Gameplay
 

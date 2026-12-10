@@ -138,7 +138,11 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeight, 0.15, Q.far);
     this.input = new Input(renderer.domElement);
     this.input.onLockChange = (l) => this.onLock(l);
-    renderer.domElement.addEventListener('click', () => { if (this.started && !this.uiOpen) this.input.lock(); this.audio.init(); });
+    this.input.onFree = () => {
+      $('clicktoplay').classList.add('hidden');
+      this.note('This browser blocks mouse capture, so free-mouse mode is on: move the mouse to look, push it to the screen edge to keep turning, or use the arrow keys. Esc opens the menu. For the best controls, play in Chrome, Edge or Firefox.', 'warn', 14000);
+    };
+    renderer.domElement.addEventListener('click', () => { if (this.started && !this.uiOpen) this.input.lock(true); this.audio.init(); });
     addEventListener('resize', () => this.resize());
     setModelQuality(Q);
     await prog(0.1, 'Painting facades...');
@@ -203,8 +207,8 @@ class Game {
 
   onLock(locked) {
     if (!this.started) return;
-    $('clicktoplay').classList.toggle('hidden', locked || !!this.uiOpen);
-    if (!locked && !this.uiOpen && !this._intentionalUnlock) this.openPause();
+    $('clicktoplay').classList.toggle('hidden', locked || this.input.free || !!this.uiOpen);
+    if (!locked && !this.uiOpen && !this._intentionalUnlock && !this.input.free) this.openPause();
     this._intentionalUnlock = false;
   }
   openPause() {
@@ -225,7 +229,7 @@ class Game {
     if (on) { this.openUI('phone'); this.phoneOpen = true; this.hud.phone(true); }
     else this.closeUI();
   }
-  note(t, k) { if (this.hud) this.hud.note(t, k); }
+  note(t, k, ms) { if (this.hud) this.hud.note(t, k, ms); }
   clockString() {
     const f = this.dayFrac || 0; const h = Math.floor(f * 24), m = Math.floor((f * 24 - h) * 60);
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -437,6 +441,7 @@ class Game {
 
     // ---- UI keys
     if (inp.hit('Escape') && this.uiOpen) this.closeUI();
+    else if (inp.hit('Escape') && this.input.free && !this.uiOpen) this.openPause();
     if (this.uiOpen === 'chat' && inp.hit('Enter')) { const t = $('chat-in').value.trim(); if (t) this.net.send({ t: 'chat', m: t }); $('chat-in').value = ''; this.closeUI(); }
     if (!ui) {
       if (hit('KeyM')) { this.openUI('map'); this.hud.computeRoute(this.me.x, this.me.z); this.hud.openBigMap(true); }
@@ -459,6 +464,18 @@ class Game {
       this.camPitch -= inp.mouse.dy * sens * (settings.invert ? -1 : 1);
       this.camPitch = clamp(this.camPitch, -1.35, 1.1);
       this.lastMouse = time;
+    }
+    // arrow keys turn the camera (all modes); free-mouse mode also turns at screen edges
+    if (!ui) {
+      const kt = (inp.down('ArrowLeft') ? 1 : 0) - (inp.down('ArrowRight') ? 1 : 0);
+      const kp = (inp.down('ArrowUp') ? 1 : 0) - (inp.down('ArrowDown') ? 1 : 0);
+      if (kt || kp) { this.camYaw += kt * dt * 2.4; this.camPitch = clamp(this.camPitch + kp * dt * 1.4, -1.35, 1.1); this.lastMouse = time; }
+      if (inp.free && inp.mx >= 0) {
+        const ex = inp.mx / innerWidth, ey = inp.my / innerHeight, E = 0.07;
+        const tx = ex < E ? (E - ex) / E : ex > 1 - E ? -(ex - (1 - E)) / E : 0;
+        const ty = ey < E ? (E - ey) / E : ey > 1 - E ? -(ey - (1 - E)) / E : 0;
+        if (tx || ty) { this.camYaw += tx * dt * 2.6; this.camPitch = clamp(this.camPitch + ty * dt * 1.2, -1.35, 1.1); this.lastMouse = time; }
+      }
     }
     // weapon switching
     if (!ui && this.alive) {
@@ -521,7 +538,7 @@ class Game {
     this.hud.lowHealth(this.hp);
     if (this.hudT <= 0) {
       this.hudT = 0.1;
-      $('clicktoplay').classList.toggle('hidden', this.input.locked || !!this.uiOpen);
+      $('clicktoplay').classList.toggle('hidden', this.input.active || !!this.uiOpen);
       let copNear = false;
       for (const c of this.entities.cops.values()) if (c.x !== undefined && (c.x - this.me.x) ** 2 + (c.z - this.me.z) ** 2 < 100 * 100) { copNear = true; break; }
       this.hud.setWanted(this.wanted, this.wanted && !copNear);
